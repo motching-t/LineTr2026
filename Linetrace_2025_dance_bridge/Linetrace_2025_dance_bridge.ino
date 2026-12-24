@@ -34,6 +34,8 @@ int cntLoop = 0;
 const int CORNER_LOOP = -1;
 // loop#2 を通過してから Branch#1 を通過するまで cntLoop はこの値になる
 const int BRANCH_LOOP = 2;
+// loop#3 通過前(Branch#1 通過後)の cntLoop の値
+const int LOOP3_COUNT = 3;
 // loop#1 (左側に接するループ) 用
 const int LOOP1_COUNT = 0;                      // loop#1 通過前の cntLoop の値
 const unsigned long LOOP1_ARM_MS = 600;         // 橋を出てからこの時間(corner#5 を抜けるまで)は loop#1 の処理をしない
@@ -391,6 +393,34 @@ void loop() {
    return;
  }
  
+ // loop#3 (corner#8 の左カーブの外側=右に接するループ):
+//   元の処理は「右外側が黒のとき直進」なので、左へ曲がるカーブで直進してループ側へ出てしまう。
+//   通過中は右側のセンサ(内側右・外側右)を無視し、左内側センサだけでラインの縁をたどる。
+if (cntLoop == LOOP3_COUNT && (readSOR == BLACK || flgR[0] == 1 || flgR[1] == 1)) {
+   // 分岐カウントの更新は元の各 case と同じ
+   if (readSOR == BLACK) {
+     outR();
+   }
+   else {
+     outRtrans();
+   }
+   if (readSOL == BLACK) {
+     outL();
+   }
+   else {
+     outLtrans();
+   }
+   if (readSCL == BLACK) {            // 左内側が黒 → 左へ曲がる
+     moveM (MOTOR_R,FWD,SPEED_H);
+     moveM (MOTOR_L,FWD,SPEED_Z);
+   }
+   else {                             // 白 → 直進
+     moveM (MOTOR_R,FWD,SPEED_H);
+     moveM (MOTOR_L,FWD,SPEED_H);
+   }
+   return;
+ }
+
  sensorValue = (readSOL != HIGH) *8 + (readSCL != HIGH)  *4 + (readSCR != HIGH) *2 + (readSOR != HIGH) *1;
  switch (sensorValue) {
 
