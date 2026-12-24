@@ -77,7 +77,8 @@ const int PREROLL_SPEED = 150;                 // 右折前に少し前進する
 const int PREROLL_MS    = 80;                  // 前進時間 (センサ列から車軸までの距離ぶん)
 const int PIVOT_SPEED   = 255;                 // その場右旋回の速度
 const unsigned long PIVOT_TIMEOUT_MS = 700;    // 旋回の最大時間
-const int T_CONFIRM     = 3;                   // T字検出に必要な連続検出回数
+const unsigned long T_WAIT_MS = 3000;          // T字路で停止して待つ時間 [ms]
+const int T_CONFIRM     = 3;                 // T字検出に必要な連続検出回数
 
 // ledBlinkN
 // const int LED_PIN = 13;
@@ -241,6 +242,9 @@ int leftcorner(void) {
 // 3) 外側右センサが「黒→白→黒」と変化し、そのあと左内側センサが黒を検出するまで旋回を続ける
 void turnRightAtT() {
   digitalWrite(LED_PIN, HIGH);
+  moveM (MOTOR_L,FWD,SPEED_Z);          // T字路に当たったら停止して待つ
+  moveM (MOTOR_R,FWD,SPEED_Z);
+  delay(T_WAIT_MS);
   moveM (MOTOR_L,FWD,PREROLL_SPEED);
   moveM (MOTOR_R,FWD,PREROLL_SPEED);
   delay(PREROLL_MS);
