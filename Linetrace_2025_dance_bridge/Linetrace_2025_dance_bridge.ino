@@ -34,6 +34,10 @@ int cntLoop = 0;
 const int CORNER_LOOP = -1;
 // loop#2 を通過してから Branch#1 を通過するまで cntLoop はこの値になる
 const int BRANCH_LOOP = 2;
+// loop#1 (左側に接するループ) 用
+const int LOOP1_COUNT = 0;                      // loop#1 通過前の cntLoop の値
+const unsigned long LOOP1_ARM_MS = 600;         // 橋を出てからこの時間(corner#5 を抜けるまで)は loop#1 の処理をしない
+unsigned long mainStartTime = 0;                // 橋を出た時刻
 int flgL[] = {0, 0};
 int flgR[] = {0, 0};
 int flgCorner = 0;
@@ -290,6 +294,9 @@ void bridgeControl(void) {
     tCount = 0;
     turnRightAtT();
     bridgePhase = bridgePhase + 1;
+    if (bridgePhase == PH_MAIN) {
+      mainStartTime = millis();      // 橋を出た時刻 (loop#1 の検出開始時刻の起点)
+    }
     return;
   }
 
@@ -342,6 +349,23 @@ void loop() {
 
  if(flgCR == 1) {
    digitalWrite(LED_PIN, LOW);
+ }
+
+ // loop#1: 左の内側・外側センサがともに黒(右内側は白)になったら、右へ曲がらず直進する
+ // (元の case 12 は右へ曲がるため、ループ側ではなくコース外へ出てしまう)
+ if (cntLoop == LOOP1_COUNT && (millis() - mainStartTime) >= LOOP1_ARM_MS
+     && readSOL == BLACK && readSCL == BLACK && readSCR == WHITE) {
+   // 分岐カウントの更新は元の case 12 / 13 と同じ
+   if (readSOR == BLACK) {
+     outR();
+   }
+   else {
+     outRtrans();
+   }
+   outL();
+   moveM (MOTOR_R,FWD,SPEED_H);     // 直進
+   moveM (MOTOR_L,FWD,SPEED_H);
+   return;
  }
 
  // loop#2 を通過したあと(cntLoop == BRANCH_LOOP)、内側センサ2つが黒になったら右へ曲がる
