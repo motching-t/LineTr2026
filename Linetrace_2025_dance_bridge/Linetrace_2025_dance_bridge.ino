@@ -32,6 +32,8 @@ int cntLoop = 0;
 // このコースの3つ目の分岐は Branch#1 (左に出る行き止まりの枝)なので、左へ曲がると枝に入ってしまう。
 // そのため特別扱いを無効にして、他のループと同じ「回避」処理にする。(元の動作に戻すなら 2)
 const int CORNER_LOOP = -1;
+// loop#2 を通過してから Branch#1 を通過するまで cntLoop はこの値になる
+const int BRANCH_LOOP = 2;
 int flgL[] = {0, 0};
 int flgR[] = {0, 0};
 int flgCorner = 0;
@@ -340,6 +342,29 @@ void loop() {
 
  if(flgCR == 1) {
    digitalWrite(LED_PIN, LOW);
+ }
+
+ // loop#2 を通過したあと(cntLoop == BRANCH_LOOP)、内側センサ2つが黒になったら右へ曲がる
+ // (Branch#1 の枝に入らず、corner#7 の本来のラインを進む)
+ // 外側2つも黒の「全黒」はゴールなので対象外。
+ if (cntLoop == BRANCH_LOOP && readSCL == BLACK && readSCR == BLACK
+     && !(readSOL == BLACK && readSOR == BLACK)) {
+   // 分岐カウントの更新は元の case 6 / 7 / 14 と同じ
+   if (readSOR == BLACK) {
+     outR();
+   }
+   else {
+     outRtrans();
+   }
+   if (readSOL == BLACK) {
+     outL();
+   }
+   else {
+     outLtrans();
+   }
+   moveM (MOTOR_R,FWD,SPEED_Z);     // 右へ曲がる (左輪 全速、右輪 停止)
+   moveM (MOTOR_L,FWD,SPEED_H);
+   return;
  }
  
  sensorValue = (readSOL != HIGH) *8 + (readSCL != HIGH)  *4 + (readSCR != HIGH) *2 + (readSOR != HIGH) *1;
