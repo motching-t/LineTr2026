@@ -28,6 +28,10 @@ const int WHITE  = HIGH;
 const int PB_PIN      =  7;
 int stopflag = 0;
 int cntLoop = 0;
+// 元のスケッチは cntLoop == 2 (3つ目の分岐)を「左コーナー」として左へ曲がる処理にしていた。
+// このコースの3つ目の分岐は Branch#1 (左に出る行き止まりの枝)なので、左へ曲がると枝に入ってしまう。
+// そのため特別扱いを無効にして、他のループと同じ「回避」処理にする。(元の動作に戻すなら 2)
+const int CORNER_LOOP = -1;
 int flgL[] = {0, 0};
 int flgR[] = {0, 0};
 int flgCorner = 0;
@@ -144,7 +148,7 @@ int wakeUp (int s) {
 
 // ※ 以下 4 関数は戻り値を使っていないので void に変更(動作は同じ)
 void outR(void) {                // Outer Right Loop
-  if (cntLoop != 2) {
+  if (cntLoop != CORNER_LOOP) {
     if( flgR[0] == 0 && flgR[1] == 0 ) {
       flgR[0] = 1;
       flgR[1] = 0;
@@ -181,7 +185,7 @@ void outRtrans(void) {             // Outer Right Loop Line End
 }
 
 void outL(void) {                  // Outer Left Loop
-  if (cntLoop != 2) {
+  if (cntLoop != CORNER_LOOP) {
     if( flgL[0] == 0 && flgL[1] == 0 ) {
       flgL[0] = 1;
       flgL[1] = 0;
