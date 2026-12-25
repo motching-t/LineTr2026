@@ -39,6 +39,12 @@ const int LOOP3_COUNT = 3;
 // Branch#1 を通過してから、この時間が過ぎたら右センサを無視する(接点で内側右だけが先に黒になっても右へ曲がらない)
 // 短すぎると corner#7 の右カーブの途中で右センサを無視してコースアウトする。長すぎると効果がない。
 const unsigned long LOOP3_ARM_MS = 1200;
+// 右側に接するループ(loop#2, loop#3)の付け根の回避用
+const int RLOOP_A_COUNT = 1;                    // loop#2 通過前の cntLoop の値
+const int RLOOP_B_COUNT = 3;                    // loop#3 通過前の cntLoop の値
+const unsigned long RLOOP_WINDOW_MS = 600;      // 0101 を見てから 0110 を待つ有効時間
+boolean rightLoopSeen = false;                  // 0101 を検出済みか
+unsigned long rightLoopTime = 0;                // 最後に 0101 / 0110 を見た時刻
 int prevCntLoop = 0;                            // cntLoop の変化検出用
 unsigned long cntChangeTime = 0;                // cntLoop が最後に変わった時刻
 // loop#1 (左側に接するループ) 用
@@ -407,6 +413,37 @@ void loop() {
    return;
  }
  
+ // 右側のループ(loop#2, loop#3)の付け根の回避:
+ //   0101 (白黒白黒 = 内左と外右が黒) を検出 → 右外側にループを発見
+ //   そのあと 0110 (白黒黒白 = 内左と内右が黒) を検出 → ループの付け根なので、左へ舵を切って入らない
+ {
+   boolean rightLoopZone = (cntLoop == RLOOP_A_COUNT || cntLoop == RLOOP_B_COUNT);
+   boolean v0101 = (readSOL == WHITE && readSCL == BLACK && readSCR == WHITE && readSOR == BLACK);
+   boolean v0110 = (readSOL == WHITE && readSCL == BLACK && readSCR == BLACK && readSOR == WHITE);
+   unsigned long nowMs = millis();
+
+   if (!rightLoopZone) {
+     rightLoopSeen = false;
+   }
+   else {
+     if (v0101) {                         // ループを発見
+       rightLoopSeen = true;
+       rightLoopTime = nowMs;
+     }
+     if (rightLoopSeen && (nowMs - rightLoopTime) > RLOOP_WINDOW_MS) {
+       rightLoopSeen = false;             // 時間切れ
+     }
+     if (rightLoopSeen && v0110) {        // 付け根 → 左へ舵を切る
+       rightLoopTime = nowMs;             // 付け根を通過中は有効期限を延ばす
+       outRtrans();                       // 分岐カウントの更新は元の case 6 と同じ
+       outLtrans();
+       moveM (MOTOR_R,FWD,SPEED_H);       // 左へ曲がる (右輪 全速、左輪 停止)
+       moveM (MOTOR_L,FWD,SPEED_Z);
+       return;
+     }
+   }
+ }
+
  // loop#3 (corner#8 の左カーブの外側=右に接するループ):
 //   元の処理は「右外側が黒のとき直進」なので、左へ曲がるカーブで直進してループ側へ出てしまう。
 //   通過中は右側のセンサ(内側右・外側右)を無視し、左内側センサだけでラインの縁をたどる。
