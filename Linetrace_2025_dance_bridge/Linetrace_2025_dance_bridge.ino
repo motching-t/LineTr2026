@@ -36,6 +36,11 @@ const int CORNER_LOOP = -1;
 const int BRANCH_LOOP = 2;
 // loop#3 通過前(Branch#1 通過後)の cntLoop の値
 const int LOOP3_COUNT = 3;
+// Branch#1 を通過してから、この時間が過ぎたら右センサを無視する(接点で内側右だけが先に黒になっても右へ曲がらない)
+// 短すぎると corner#7 の右カーブの途中で右センサを無視してコースアウトする。長すぎると効果がない。
+const unsigned long LOOP3_ARM_MS = 1200;
+int prevCntLoop = 0;                            // cntLoop の変化検出用
+unsigned long cntChangeTime = 0;                // cntLoop が最後に変わった時刻
 // loop#1 (左側に接するループ) 用
 const int LOOP1_COUNT = 0;                      // loop#1 通過前の cntLoop の値
 const unsigned long LOOP1_ARM_MS = 600;         // 橋を出てからこの時間(corner#5 を抜けるまで)は loop#1 の処理をしない
@@ -353,6 +358,11 @@ void loop() {
    return;
  }
 
+ if (cntLoop != prevCntLoop) {          // 分岐を1つ通過した時刻を記録
+   prevCntLoop = cntLoop;
+   cntChangeTime = millis();
+ }
+
  if(flgCR == 1) {
    digitalWrite(LED_PIN, LOW);
  }
@@ -400,7 +410,9 @@ void loop() {
  // loop#3 (corner#8 の左カーブの外側=右に接するループ):
 //   元の処理は「右外側が黒のとき直進」なので、左へ曲がるカーブで直進してループ側へ出てしまう。
 //   通過中は右側のセンサ(内側右・外側右)を無視し、左内側センサだけでラインの縁をたどる。
-if (cntLoop == LOOP3_COUNT && (readSOR == BLACK || flgR[0] == 1 || flgR[1] == 1)) {
+if (cntLoop == LOOP3_COUNT &&
+    (readSOR == BLACK || flgR[0] == 1 || flgR[1] == 1
+     || (millis() - cntChangeTime) >= LOOP3_ARM_MS)) {
    // 分岐カウントの更新は元の各 case と同じ
    if (readSOR == BLACK) {
      outR();
