@@ -35,7 +35,7 @@ const int CORNER_LOOP = -1;
 // loop#2 を通過してから Branch#1 を通過するまで cntLoop はこの値になる
 const int BRANCH_LOOP = 2;
 // loop#3 通過前(Branch#1 通過後)の cntLoop の値
-const int LOOP3_COUNT = 3;
+const int LOOP3_COUNT = 2;
 // Branch#1 を通過してから、この時間が過ぎたら右センサを無視する(接点で内側右だけが先に黒になっても右へ曲がらない)
 // 短すぎると corner#7 の右カーブの途中で右センサを無視してコースアウトする。長すぎると効果がない。
 const unsigned long LOOP3_ARM_MS = 1200;
@@ -90,6 +90,9 @@ const int PIVOT_SPEED   = 255;                 // その場右旋回の速度
 const unsigned long PIVOT_TIMEOUT_MS = 700;    // 旋回の最大時間
 const unsigned long T_WAIT_MS = 3000;          // T字路で停止して待つ時間 [ms]
 const int T_CONFIRM     = 3;                 // T字検出に必要な連続検出回数
+
+unsigned long loop3time;
+const unsigned long LOOP3_TIME_MS = 8000;
 
 // ledBlinkN
 // const int LED_PIN = 13;
@@ -170,6 +173,9 @@ int wakeUp (int s) {
 void outR(void) {                // Outer Right Loop
   if (cntLoop != CORNER_LOOP) {
     if( flgR[0] == 0 && flgR[1] == 0 ) {
+      if( cntLoop == LOOP3_COUNT){
+        loop3time = millis();
+      }
       flgR[0] = 1;
       flgR[1] = 0;
     }
@@ -373,6 +379,10 @@ void loop() {
    digitalWrite(LED_PIN, LOW);
  }
 
+ if (cntLoop == LOOP3_COUNT){
+   digitalWrite(LED_PIN, HIGH);
+ }
+
  // loop#1: 左の内側・外側センサがともに黒(右内側は白)になったら、右へ曲がらず直進する
  // (元の case 12 は右へ曲がるため、ループ側ではなくコース外へ出てしまう)
  if (cntLoop == LOOP1_COUNT && (millis() - mainStartTime) >= LOOP1_ARM_MS
@@ -494,16 +504,19 @@ void loop() {
    case 1:                        // 0001 O_R BLACK
     outLtrans();
     outR();
-    moveM (MOTOR_R,FWD,SPEED_Z);
-    moveM (MOTOR_L,FWD,SPEED_H); 
-    delay(200); 
-    if( leftcorner() == 1) {
-      moveM (MOTOR_R,FWD,SPEED_H);     
-      moveM (MOTOR_L,FWD,SPEED_Z);
+    if ((cntLoop == LOOP3_COUNT)  && (millis() - loop3time < LOOP3_TIME_MS)){
+      moveM (MOTOR_R,FWD,SPEED_H);
+      moveM (MOTOR_L,FWD,SPEED_Z); 
     }
     else {
-      moveM (MOTOR_R,FWD,SPEED_H);
-      moveM (MOTOR_L,FWD,SPEED_H);  
+      if( leftcorner() == 1) {
+        moveM (MOTOR_R,FWD,SPEED_H);     
+        moveM (MOTOR_L,FWD,SPEED_Z);
+      }
+      else {
+        moveM (MOTOR_R,FWD,SPEED_H);
+        moveM (MOTOR_L,FWD,SPEED_H);  
+      }
     }
    break; 
 
@@ -530,6 +543,10 @@ void loop() {
         moveM (MOTOR_L,FWD,SPEED_H); 
         }
       }
+    }
+      if((cntLoop == LOOP3_COUNT)  && (millis() - loop3time < LOOP3_TIME_MS)){
+      moveM (MOTOR_R,FWD,SPEED_H);
+      moveM (MOTOR_L,FWD,SPEED_Z); 
     }
    break;
     
@@ -576,14 +593,15 @@ void loop() {
         moveM (MOTOR_L,FWD,SPEED_Z);
       }
     }
+    if((cntLoop == LOOP3_COUNT)  && (millis() - loop3time < LOOP3_TIME_MS)){
+      moveM (MOTOR_R,FWD,SPEED_H);
+      moveM (MOTOR_L,FWD,SPEED_Z); 
+    }
    break;
 
    case 5:                       // 0101 C_L O_R BLACK
     outR();
     outLtrans();
-    moveM (MOTOR_R,FWD,SPEED_H);
-    moveM (MOTOR_L,FWD,SPEED_Z); 
-    delay(1000); 
     if (leftcorner() == 1) {  
       moveM (MOTOR_R,FWD,SPEED_H);
       moveM (MOTOR_L,FWD,SPEED_Z); 
@@ -597,6 +615,10 @@ void loop() {
         moveM (MOTOR_R,FWD,SPEED_H);     
         moveM (MOTOR_L,FWD,SPEED_Z);
       }
+    }
+    if((cntLoop == LOOP3_COUNT)  && (millis() - loop3time < LOOP3_TIME_MS)){
+      moveM (MOTOR_R,FWD,SPEED_H);
+      moveM (MOTOR_L,FWD,SPEED_Z); 
     }
    break; 
 
@@ -628,14 +650,15 @@ void loop() {
       }
       }
     }
+    if((cntLoop == LOOP3_COUNT)  && (millis() - loop3time < LOOP3_TIME_MS)){
+      moveM (MOTOR_R,FWD,SPEED_H);
+      moveM (MOTOR_L,FWD,SPEED_Z); 
+    }
    break;
 
    case 7:                      // 0111 C_L C_R O_R BLACK
     outR();
     outLtrans();
-    moveM (MOTOR_R,FWD,SPEED_Z);
-    moveM (MOTOR_L,FWD,SPEED_H); 
-    delay(500); 
     if (leftcorner() == 1) {  
       moveM (MOTOR_R,FWD,SPEED_H);
       moveM (MOTOR_L,FWD,SPEED_Z);  
@@ -644,6 +667,10 @@ void loop() {
     else {    
       moveM (MOTOR_R,FWD,SPEED_H);     
       moveM (MOTOR_L,FWD,SPEED_H);
+    }
+      if((cntLoop == LOOP3_COUNT)  && (millis() - loop3time < LOOP3_TIME_MS)){
+      moveM (MOTOR_R,FWD,SPEED_H);
+      moveM (MOTOR_L,FWD,SPEED_Z); 
     }
    break;
 
@@ -714,6 +741,10 @@ void loop() {
     else   {  
       moveM (MOTOR_R,FWD,SPEED_Z);
       moveM (MOTOR_L,FWD,SPEED_H);
+    }
+    if((cntLoop == LOOP3_COUNT)  && (millis() - loop3time < LOOP3_TIME_MS)){
+      moveM (MOTOR_R,FWD,SPEED_H);
+      moveM (MOTOR_L,FWD,SPEED_Z); 
     }
    break;
 
