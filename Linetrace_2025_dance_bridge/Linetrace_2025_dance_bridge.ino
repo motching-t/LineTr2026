@@ -416,63 +416,64 @@ void loop() {
  // 右側のループ(loop#2, loop#3)の付け根の回避:
  //   0101 (白黒白黒 = 内左と外右が黒) を検出 → 右外側にループを発見
  //   そのあと 0110 (白黒黒白 = 内左と内右が黒) を検出 → ループの付け根なので、左へ舵を切って入らない
- {
-   boolean rightLoopZone = (cntLoop == RLOOP_A_COUNT || cntLoop == RLOOP_B_COUNT);
-   boolean v0101 = (readSOL == WHITE && readSCL == BLACK && readSCR == WHITE && readSOR == BLACK);
-   boolean v0110 = (readSOL == WHITE && readSCL == BLACK && readSCR == BLACK && readSOR == WHITE);
-   unsigned long nowMs = millis();
-
-   if (!rightLoopZone) {
-     rightLoopSeen = false;
-   }
-   else {
-     if (v0101) {                         // ループを発見
-       rightLoopSeen = true;
-       rightLoopTime = nowMs;
-     }
-     if (rightLoopSeen && (nowMs - rightLoopTime) > RLOOP_WINDOW_MS) {
-       rightLoopSeen = false;             // 時間切れ
-     }
-     if (rightLoopSeen && v0110) {        // 付け根 → 左へ舵を切る
-       rightLoopTime = nowMs;             // 付け根を通過中は有効期限を延ばす
-       outRtrans();                       // 分岐カウントの更新は元の case 6 と同じ
-       outLtrans();
-       moveM (MOTOR_R,FWD,SPEED_H);       // 左へ曲がる (右輪 全速、左輪 停止)
-       moveM (MOTOR_L,FWD,SPEED_Z);
-       return;
-     }
-   }
- }
+// {
+//   boolean rightLoopZone = (cntLoop == RLOOP_A_COUNT || cntLoop == RLOOP_B_COUNT);
+//   boolean v0101 = (readSOL == WHITE && readSCL == BLACK && readSCR == WHITE && readSOR == BLACK);
+//   boolean v0110 = (readSOL == WHITE && readSCL == BLACK && readSCR == BLACK && readSOR == WHITE);
+//   unsigned long nowMs = millis();
+//
+//   if (!rightLoopZone) {
+//     rightLoopSeen = false;
+//   }
+//   else {
+//     if (v0101) {                         // ループを発見
+//       rightLoopSeen = true;
+//       rightLoopTime = nowMs;
+//     }
+//     if (rightLoopSeen && (nowMs - rightLoopTime) > RLOOP_WINDOW_MS) {
+//       rightLoopSeen = false;             // 時間切れ
+//     }
+//     if (rightLoopSeen && v0110) {        // 付け根 → 左へ舵を切る
+//       rightLoopTime = nowMs;             // 付け根を通過中は有効期限を延ばす
+//       outRtrans();                       // 分岐カウントの更新は元の case 6 と同じ
+//       outLtrans();
+//       moveM (MOTOR_R,FWD,SPEED_H);       // 左へ曲がる (右輪 全速、左輪 停止)
+//       moveM (MOTOR_L,FWD,SPEED_Z);
+//       delay (1000);  // 付け根を通過するまで舵を切ったままにする
+//       return;
+//     }
+//   }
+// }
 
  // loop#3 (corner#8 の左カーブの外側=右に接するループ):
 //   元の処理は「右外側が黒のとき直進」なので、左へ曲がるカーブで直進してループ側へ出てしまう。
 //   通過中は右側のセンサ(内側右・外側右)を無視し、左内側センサだけでラインの縁をたどる。
-if (cntLoop == LOOP3_COUNT &&
-    (readSOR == BLACK || flgR[0] == 1 || flgR[1] == 1
-     || (millis() - cntChangeTime) >= LOOP3_ARM_MS)) {
-   // 分岐カウントの更新は元の各 case と同じ
-   if (readSOR == BLACK) {
-     outR();
-   }
-   else {
-     outRtrans();
-   }
-   if (readSOL == BLACK) {
-     outL();
-   }
-   else {
-     outLtrans();
-   }
-   if (readSCL == BLACK) {            // 左内側が黒 → 左へ曲がる
-     moveM (MOTOR_R,FWD,SPEED_H);
-     moveM (MOTOR_L,FWD,SPEED_Z);
-   }
-   else {                             // 白 → 直進
-     moveM (MOTOR_R,FWD,SPEED_H);
-     moveM (MOTOR_L,FWD,SPEED_H);
-   }
-   return;
- }
+// if (cntLoop == LOOP3_COUNT &&
+//    (readSOR == BLACK || flgR[0] == 1 || flgR[1] == 1
+//     || (millis() - cntChangeTime) >= LOOP3_ARM_MS)) {
+//   // 分岐カウントの更新は元の各 case と同じ
+//   if (readSOR == BLACK) {
+//     outR();
+//   }
+//   else {
+//     outRtrans();
+//   }
+//   if (readSOL == BLACK) {
+//     outL();
+//   }
+//   else {
+//     outLtrans();
+//   }
+//   if (readSCL == BLACK) {            // 左内側が黒 → 左へ曲がる
+//     moveM (MOTOR_R,FWD,SPEED_H);
+//     moveM (MOTOR_L,FWD,SPEED_Z);
+//   }
+//   else {                             // 白 → 直進
+//     moveM (MOTOR_R,FWD,SPEED_H);
+//     moveM (MOTOR_L,FWD,SPEED_H);
+//   }
+//   return;
+// }
 
  sensorValue = (readSOL != HIGH) *8 + (readSCL != HIGH)  *4 + (readSCR != HIGH) *2 + (readSOR != HIGH) *1;
  switch (sensorValue) {
@@ -493,6 +494,9 @@ if (cntLoop == LOOP3_COUNT &&
    case 1:                        // 0001 O_R BLACK
     outLtrans();
     outR();
+    moveM (MOTOR_R,FWD,SPEED_Z);
+    moveM (MOTOR_L,FWD,SPEED_H); 
+    delay(200); 
     if( leftcorner() == 1) {
       moveM (MOTOR_R,FWD,SPEED_H);     
       moveM (MOTOR_L,FWD,SPEED_Z);
@@ -577,6 +581,9 @@ if (cntLoop == LOOP3_COUNT &&
    case 5:                       // 0101 C_L O_R BLACK
     outR();
     outLtrans();
+    moveM (MOTOR_R,FWD,SPEED_H);
+    moveM (MOTOR_L,FWD,SPEED_Z); 
+    delay(1000); 
     if (leftcorner() == 1) {  
       moveM (MOTOR_R,FWD,SPEED_H);
       moveM (MOTOR_L,FWD,SPEED_Z); 
@@ -626,6 +633,9 @@ if (cntLoop == LOOP3_COUNT &&
    case 7:                      // 0111 C_L C_R O_R BLACK
     outR();
     outLtrans();
+    moveM (MOTOR_R,FWD,SPEED_Z);
+    moveM (MOTOR_L,FWD,SPEED_H); 
+    delay(500); 
     if (leftcorner() == 1) {  
       moveM (MOTOR_R,FWD,SPEED_H);
       moveM (MOTOR_L,FWD,SPEED_Z);  
@@ -666,6 +676,9 @@ if (cntLoop == LOOP3_COUNT &&
    case 10:  sensorValue =10;   //1010 O_L C_R BLACK
     outRtrans();
     outL();
+    moveM (MOTOR_R,FWD,SPEED_Z);
+    moveM (MOTOR_L,FWD,SPEED_H); 
+    delay(500); 
     if (leftcorner() == 1) {
       moveM (MOTOR_R,FWD,SPEED_H);     
       moveM (MOTOR_L,FWD,SPEED_Z);
@@ -720,6 +733,9 @@ if (cntLoop == LOOP3_COUNT &&
    case 14:  sensorValue =14;   //1110 O_L C_L C_R BLACK
     outRtrans();
     outL();
+    moveM (MOTOR_R,FWD,SPEED_Z);
+    moveM (MOTOR_L,FWD,SPEED_H); 
+    delay(500); 
     if (leftcorner() == 1) {  
       moveM (MOTOR_R,FWD,SPEED_H);     
       moveM (MOTOR_L,FWD,SPEED_Z);
